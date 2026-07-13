@@ -34,6 +34,7 @@ final class LineItem
         public readonly ?float $grossWeight = null,
         public readonly ?string $exportReasonType = null,
         public readonly ?bool $isTaxesPaid = null,
+        public readonly ?string $commodityCode = null,
     ) {
         if ($number < 1 || $number > 999) {
             throw new InvalidArgumentException('LineItem number must be between 1 and 999.');
@@ -57,6 +58,10 @@ final class LineItem
 
         if ($netWeight === null && $grossWeight === null) {
             throw new InvalidArgumentException('LineItem must specify netWeight or grossWeight (or both).');
+        }
+
+        if ($commodityCode !== null && (strlen($commodityCode) < 2 || strlen($commodityCode) > 18)) {
+            throw new InvalidArgumentException('LineItem commodityCode must be 2-18 characters.');
         }
     }
 
@@ -82,6 +87,9 @@ final class LineItem
             'weight' => $weight !== [] ? $weight : null,
             'exportReasonType' => $this->exportReasonType,
             'isTaxesPaid' => $this->isTaxesPaid,
+            'commodityCodes' => $this->commodityCode !== null
+                ? [['typeCode' => 'outbound', 'value' => $this->commodityCode]]
+                : null,
         ], static fn (mixed $v): bool => $v !== null);
     }
 }
