@@ -8,8 +8,11 @@ use Sonnenglas\MyDHL\Client;
 use Sonnenglas\MyDHL\Exceptions\ClientException;
 use Sonnenglas\MyDHL\Exceptions\InvalidArgumentException;
 use Sonnenglas\MyDHL\ResponseParsers\PickupResponseParser;
+use Sonnenglas\MyDHL\ResponseParsers\UpdatePickupResponseParser;
 use Sonnenglas\MyDHL\ValueObjects\PickupBooking;
 use Sonnenglas\MyDHL\ValueObjects\PickupRequest;
+use Sonnenglas\MyDHL\ValueObjects\PickupUpdate;
+use Sonnenglas\MyDHL\ValueObjects\UpdatePickupRequest;
 
 class PickupService
 {
@@ -33,6 +36,24 @@ class PickupService
         $this->lastResponse = $this->client->post(self::PICKUPS_URL, $request->toQuery());
 
         return (new PickupResponseParser($this->lastResponse))->parse();
+    }
+
+    /**
+     * Change an existing pickup booking — collection date and time, close time,
+     * location or the shipments attached to it. The booking keeps its
+     * confirmation number, so this is preferable to cancel + re-book whenever
+     * only the collection details change.
+     *
+     * @throws ClientException
+     */
+    public function update(UpdatePickupRequest $request): PickupUpdate
+    {
+        $this->lastResponse = $this->client->patch(
+            self::PICKUPS_URL . '/' . rawurlencode($request->dispatchConfirmationNumber),
+            $request->toQuery(),
+        );
+
+        return (new UpdatePickupResponseParser($this->lastResponse))->parse();
     }
 
     /**

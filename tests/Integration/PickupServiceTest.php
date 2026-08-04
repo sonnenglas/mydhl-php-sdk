@@ -12,13 +12,50 @@ use Sonnenglas\MyDHL\ValueObjects\Contact;
 use Sonnenglas\MyDHL\ValueObjects\Package;
 use Sonnenglas\MyDHL\ValueObjects\PickupRequest;
 use Sonnenglas\MyDHL\ValueObjects\PickupShipmentSummary;
+use Sonnenglas\MyDHL\ValueObjects\UpdatePickupRequest;
 
 final class PickupServiceTest extends IntegrationTestCase
 {
-    public function testBookAndCancelPickup(): void
+    public function testBookUpdateAndCancelPickup(): void
     {
-        $request = new PickupRequest(
-            plannedPickupDateAndTime: new DateTimeImmutable('+2 weekdays 14:00'),
+        try {
+            $booking = $this->myDhl->getPickupService()->book($this->buildPickupRequest('+2 weekdays 14:00'));
+        } catch (BadResponseException $e) {
+            $body = (string) $e->getResponse()->getBody();
+            // 8003 means the sandbox account isn't enabled for the Pickup service.
+            // Treat that as "feature not available on this credential set" rather than a SDK bug.
+            if (str_contains($body, '8003')) {
+                self::markTestSkipped('Sandbox credentials not authorized for Pickup service: ' . $body);
+            }
+
+            self::fail('Unexpected pickup booking failure: ' . $body);
+        }
+
+        $confirmation = $booking->getFirstConfirmationNumber();
+        self::assertNotNull($confirmation);
+        self::assertNotSame('', $confirmation);
+
+        // Move the booking to another slot — the confirmation number survives.
+        $update = $this->myDhl->getPickupService()->update(new UpdatePickupRequest(
+            dispatchConfirmationNumber: $confirmation,
+            originalShipperAccountNumber: $this->accountNumber,
+            pickup: $this->buildPickupRequest('+3 weekdays 11:00'),
+        ));
+
+        self::assertSame($confirmation, $update->dispatchConfirmationNumber);
+
+        // Clean up the courier slot we just booked.
+        $this->myDhl->getPickupService()->cancel(
+            dispatchConfirmationNumber: $confirmation,
+            requestorName: 'SDK Integration Test',
+            reason: 'wrongdate',
+        );
+    }
+
+    private function buildPickupRequest(string $when): PickupRequest
+    {
+        return new PickupRequest(
+            plannedPickupDateAndTime: new DateTimeImmutable($when),
             accounts: [new Account(typeCode: 'shipper', number: $this->accountNumber)],
             shipperAddress: new Address(
                 addressLine1: 'Karl-Liebknecht-Straße 13',
@@ -42,30 +79,6 @@ final class PickupServiceTest extends IntegrationTestCase
             closeTime: '18:00',
             location: 'reception',
             locationType: PickupRequest::LOCATION_BUSINESS,
-        );
-
-        try {
-            $booking = $this->myDhl->getPickupService()->book($request);
-        } catch (BadResponseException $e) {
-            $body = (string) $e->getResponse()->getBody();
-            // 8003 means the sandbox account isn't enabled for the Pickup service.
-            // Treat that as "feature not available on this credential set" rather than a SDK bug.
-            if (str_contains($body, '8003')) {
-                self::markTestSkipped('Sandbox credentials not authorized for Pickup service: ' . $body);
-            }
-
-            self::fail('Unexpected pickup booking failure: ' . $body);
-        }
-
-        $confirmation = $booking->getFirstConfirmationNumber();
-        self::assertNotNull($confirmation);
-        self::assertNotSame('', $confirmation);
-
-        // Clean up the courier slot we just booked.
-        $this->myDhl->getPickupService()->cancel(
-            dispatchConfirmationNumber: $confirmation,
-            requestorName: 'SDK Integration Test',
-            reason: 'wrongdate',
         );
     }
 }

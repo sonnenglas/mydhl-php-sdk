@@ -42,7 +42,7 @@ composer require sonnenglas/mydhl-php-sdk
 | **PICKUP**                                                  |           |
 | Create a DHL Express pickup booking request                 | ✅         |
 | Cancel a DHL Express pickup booking request                 | ✅         |
-| Update pickup information                                   | ❌         |
+| Update pickup information                                   | ✅         |
 | **IDENTIFIER**                                              |           |
 | Allocate identifiers upfront                                | ❌         |
 | **ADDRESS**                                                 |           |
@@ -60,7 +60,7 @@ The SDK splits responsibilities between **value objects** (immutable, validated 
 - `RateService::getRates(RateRequest)` — returns `Rate[]`.
 - `ShipmentService::createShipment(ShipmentRequest)` — returns `Shipment`.
 - `TrackingService::track(...)` / `trackBatch(...)`
-- `PickupService::book(...)` / `cancel(...)`
+- `PickupService::book(...)` / `update(...)` / `cancel(...)`
 - `ImageService::getImages(...)` — re-download archived customs/waybill PDFs.
 - `ProofOfDeliveryService::getProofOfDelivery(...)`
 
@@ -236,7 +236,7 @@ $tracked = $myDhl->getTrackingService()->trackBatch([
 ]);
 ```
 
-### Book / cancel a courier pickup separately
+### Book / update / cancel a courier pickup separately
 
 Use this when the shipment was created with `Pickup::notRequested()` and the pickup needs to be booked (or cancelled) independently — typical when an order is cancelled hours before pickup time.
 
@@ -265,6 +265,28 @@ $myDhl->getPickupService()->cancel(
     reason: 'wrongdate',
 );
 ```
+
+Moving a booking to another slot does not need a cancel + re-book — `update()` keeps the
+confirmation number. DHL replaces the booking with what you send, so pass a complete
+`PickupRequest` plus the account the pickup was originally booked with:
+
+```php
+use Sonnenglas\MyDHL\ValueObjects\UpdatePickupRequest;
+
+$update = $myDhl->getPickupService()->update(new UpdatePickupRequest(
+    dispatchConfirmationNumber: 'PRG999126012345',
+    originalShipperAccountNumber: '123456789',
+    pickup: new PickupRequest(
+        plannedPickupDateAndTime: new DateTimeImmutable('+1 day 09:00'),
+        // … same fields as the original booking, with whatever changed
+    ),
+));
+
+echo $update->dispatchConfirmationNumber;
+```
+
+`plannedPickupDateAndTime` must be in the future and at most 10 days ahead — DHL rejects
+anything outside that window.
 
 ### Re-download archived documents (waybill, customs invoice)
 
