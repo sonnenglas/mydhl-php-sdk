@@ -75,8 +75,15 @@ final class ShipmentRequest
             throw new MissingArgumentException('Missing phone number for receiver');
         }
 
-        if ($this->isCustomsDeclarable && $this->incoterm === null) {
-            throw new MissingArgumentException('Incoterm is required when isCustomsDeclarable is true.');
+        // DHL marks content.description and content.incoterm required for every
+        // shipment, not only customs-declarable ones, and rejects an empty
+        // description outright (minLength 1).
+        if ($this->description === '' || strlen($this->description) > 70) {
+            throw new MissingArgumentException('description is required and must be 1-70 characters.');
+        }
+
+        if ($this->incoterm === null) {
+            throw new MissingArgumentException('Incoterm is required for every shipment.');
         }
 
         if ($this->isCustomsDeclarable && $this->declaredValue === null) {
@@ -137,7 +144,7 @@ final class ShipmentRequest
                 ),
                 'unitOfMeasurement' => $this->unitOfMeasurement,
                 'isCustomsDeclarable' => $this->isCustomsDeclarable,
-                'incoterm' => $this->incoterm !== null ? (string) $this->incoterm : null,
+                'incoterm' => (string) $this->incoterm,
                 'description' => $this->description,
                 'declaredValue' => $this->declaredValue,
                 'declaredValueCurrency' => $this->declaredValueCurrency,

@@ -1,5 +1,10 @@
 # Upgrading from 1.x to 2.0
 
+> **Historical document.** It describes the 2.0 release against DHL spec 3.2.2 and is kept as-is.
+> The SDK now targets **3.3.1**, which renamed several type-code constants used in the examples
+> below — `CustomerReference::TYPE_BUYER_ORDER` is now `TYPE_PURCHASE_ORDER`, and `x-version` is
+> `3.3.1`. Read [`UPGRADE-2.x-to-3.0.md`](UPGRADE-2.x-to-3.0.md) before copying code from here.
+
 The 2.0 release brings the SDK in line with the **DHL Express MyDHL API 3.2.2** specification. Most of 1.x continues to work — the changes below are either pure additions, bug fixes that align with what the live API actually requires, or thin behavioural cleanups around niche edge cases.
 
 ## Why

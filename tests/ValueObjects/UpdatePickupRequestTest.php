@@ -23,13 +23,13 @@ final class UpdatePickupRequestTest extends TestCase
         $query = $this->buildRequest()->toQuery();
 
         self::assertSame('PRG999126012345', $query['dispatchConfirmationNumber']);
-        self::assertSame('141163938', $query['originalShipperAccountNumber']);
+        self::assertSame('123456789', $query['originalShipperAccountNumber']);
 
         // Everything the create endpoint expects must survive the merge.
         self::assertSame('2026-08-04T12:00:00 GMT+02:00', $query['plannedPickupDateAndTime']);
         self::assertSame('16:00', $query['closeTime']);
         self::assertSame(PickupRequest::LOCATION_BUSINESS, $query['locationType']);
-        self::assertSame([['typeCode' => 'shipper', 'number' => '141163938']], $query['accounts']);
+        self::assertSame([['typeCode' => 'shipper', 'number' => '123456789']], $query['accounts']);
 
         $customerDetails = $query['customerDetails'];
         self::assertIsArray($customerDetails);
@@ -50,7 +50,7 @@ final class UpdatePickupRequestTest extends TestCase
 
         new UpdatePickupRequest(
             dispatchConfirmationNumber: '',
-            originalShipperAccountNumber: '141163938',
+            originalShipperAccountNumber: '123456789',
             pickup: $this->buildPickup(),
         );
     }
@@ -70,7 +70,7 @@ final class UpdatePickupRequestTest extends TestCase
     {
         return new UpdatePickupRequest(
             dispatchConfirmationNumber: 'PRG999126012345',
-            originalShipperAccountNumber: '141163938',
+            originalShipperAccountNumber: '123456789',
             pickup: $this->buildPickup(),
         );
     }
@@ -82,7 +82,7 @@ final class UpdatePickupRequestTest extends TestCase
                 '2026-08-04 12:00:00',
                 new DateTimeZone('Europe/Berlin'),
             ),
-            accounts: [new Account(typeCode: 'shipper', number: '141163938')],
+            accounts: [new Account(typeCode: 'shipper', number: '123456789')],
             shipperAddress: new Address(
                 addressLine1: 'Marschstr. 94',
                 countryCode: 'DE',

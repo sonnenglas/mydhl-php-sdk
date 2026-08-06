@@ -5,8 +5,8 @@ version: 2
 jobs:
   build:
     docker:
-      # Specify the version you desire here
-      - image: cimg/php:8.1
+      # Must satisfy the "php": "^8.2" constraint in composer.json.
+      - image: cimg/php:8.2
 
     steps:
       - checkout

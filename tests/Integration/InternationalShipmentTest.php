@@ -71,7 +71,7 @@ final class InternationalShipmentTest extends IntegrationTestCase
                 ),
             ],
             customerReferences: [
-                new CustomerReference(value: 'INT-TEST-' . date('YmdHis'), typeCode: CustomerReference::TYPE_BUYER_ORDER),
+                new CustomerReference(value: 'INT-TEST-' . date('YmdHis'), typeCode: CustomerReference::TYPE_PURCHASE_ORDER),
             ],
             declaredValue: 50.0,
             declaredValueCurrency: 'EUR',

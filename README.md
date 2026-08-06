@@ -1,8 +1,8 @@
 # mydhl-php-sdk
 
-Unofficial PHP SDK for the **DHL Express MyDHL REST API** (currently aligned with spec **3.2.2**, April 2026).
+Unofficial PHP SDK for the **DHL Express MyDHL REST API** (currently aligned with spec **3.3.1**, June 2026). That version is sent verbatim in the `x-version` header, which DHL requires on every call.
 
-Status: [![CircleCI](https://circleci.com/gh/sonnenglas/mydhl-php-sdk/tree/master.svg?style=shield)](https://circleci.com/gh/sonnenglas/mydhl-api/tree/master)
+Status: [![CircleCI](https://circleci.com/gh/sonnenglas/mydhl-php-sdk/tree/master.svg?style=shield)](https://circleci.com/gh/sonnenglas/mydhl-php-sdk/tree/master)
 
 > **Note:** Only the modern REST API is supported. The legacy SOAP API is not.
 
@@ -10,7 +10,7 @@ Status: [![CircleCI](https://circleci.com/gh/sonnenglas/mydhl-php-sdk/tree/maste
 
 - PHP **^8.2**
 - ext-json
-- [`guzzlehttp/guzzle`](https://github.com/guzzle/guzzle) ^7.5
+- [`guzzlehttp/guzzle`](https://github.com/guzzle/guzzle) ^7.12.1
 - [`ramsey/uuid`](https://github.com/ramsey/uuid) ^4.7
 
 ## Installation
@@ -34,6 +34,7 @@ composer require sonnenglas/mydhl-php-sdk
 | Customs / international shipments (export declaration)      | ✅         |
 | Re-download archived shipment documents                     | ✅         |
 | Electronic Proof of Delivery                                | ✅         |
+| Add pieces to an existing shipment                          | ❌         |
 | Upload updated customs docs for shipment                    | ❌         |
 | Upload Commercial Invoice Data for shipment                 | ❌         |
 | **TRACKING**                                                |           |
@@ -52,6 +53,8 @@ composer require sonnenglas/mydhl-php-sdk
 | Upload Commercial Invoice data                              | ❌         |
 | **SERVICE POINTS / REFERENCE DATA**                         |           |
 | Look up servicepoints / reference data                      | ❌         |
+| **EARLY SHIPMENT SCREENING**                                |           |
+| Screen break-bulk baby shipments                            | ❌         |
 
 ## Design
 
@@ -159,6 +162,7 @@ $request = new ShipmentRequest(
     accounts: [new Account(typeCode: 'shipper', number: '123456789')],
     packages: [new Package(weight: 5, height: 20, length: 10, width: 30)],
     pickup: Pickup::notRequested(),
+    description: 'Glass jars with embedded solar panel',
     incoterm: new Incoterm('DAP'),
 );
 
@@ -166,9 +170,11 @@ $shipment = $myDhl->getShipmentService()->createShipment($request);
 file_put_contents('label.pdf', $shipment->getLabelPdf());
 ```
 
+`description` (1–70 characters) and `incoterm` are required on **every** shipment, domestic ones included — not just customs-declarable ones. Both are validated in the `ShipmentRequest` constructor, so an omitted value fails locally instead of coming back as a 422.
+
 ### Customs / international shipments
 
-International shipments need `declaredValue`, an `Incoterm`, an `ExportDeclaration` with line items, and (recommended) a VAT/EORI/IOSS `RegistrationNumber`:
+International shipments need `declaredValue`, an `ExportDeclaration` with line items, and (recommended) a tax `RegistrationNumber`:
 
 ```php
 use Sonnenglas\MyDHL\ValueObjects\CustomerReference;
@@ -191,7 +197,7 @@ $request = new ShipmentRequest(
         ),
     ],
     customerReferences: [
-        new CustomerReference(value: 'PO-12345', typeCode: CustomerReference::TYPE_BUYER_ORDER),
+        new CustomerReference(value: 'PO-12345', typeCode: CustomerReference::TYPE_PURCHASE_ORDER),
     ],
     declaredValue: 50.0,
     declaredValueCurrency: 'EUR',
@@ -206,6 +212,7 @@ $request = new ShipmentRequest(
             netWeight: 2.0,
             grossWeight: 2.5,
             exportReasonType: LineItem::REASON_PERMANENT,
+            commodityCode: '940541', // HS code — speeds up customs clearance
         )],
         invoice: new Invoice(
             number: 'INV-1001',
@@ -231,11 +238,15 @@ if ($tracked !== null) {
     }
 }
 
-// Batch — DHL accepts hundreds of waybills per call.
+// Batch — up to TrackingService::MAX_BATCH_SIZE (200) waybills per call.
 $tracked = $myDhl->getTrackingService()->trackBatch([
     '1234567890', '0987654321',
 ]);
 ```
+
+`track()` asks DHL for the GMT offset of every scan, so `TrackingEvent::getOccurredAt()`
+returns a correctly zoned timestamp. The batch endpoint has no such option — its events
+carry no offset, so use `track()` when event times matter.
 
 ### Check whether a pickup actually happened
 
@@ -355,6 +366,7 @@ Full examples:
 
 - [Check Rate](examples/checkRate.php)
 - [Create Shipment](examples/createShipment.php)
+- [Track Shipment](examples/trackShipment.php)
 
 ## Development
 
@@ -382,6 +394,7 @@ Without these env vars the integration suite **auto-skips**, so contributor lapt
 
 ## Upgrading
 
+- **From 2.x → 3.0:** see [`UPGRADE-2.x-to-3.0.md`](UPGRADE-2.x-to-3.0.md). Realigns the payloads with DHL spec 3.3.1: `description` and `incoterm` are now required on every shipment, the `RegistrationNumber` and `CustomerReference` type codes are validated against DHL's enums (several constants changed value), and `trackBatch()` enforces the 200-waybill limit.
 - **From 1.x → 2.0:** see [`UPGRADE-1.x-to-2.0.md`](UPGRADE-1.x-to-2.0.md). Most callers only need to update the `Shipment` response getters that became nullable; international shipments need the new `ExportDeclaration` / `declaredValue` arguments.
 - **From 0.x → 1.0:** the fluent setter API on services was replaced by immutable Request VOs. See the 1.0 release notes.
 

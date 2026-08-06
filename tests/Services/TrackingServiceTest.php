@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Services;
 
 use Sonnenglas\MyDHL\Client;
+use Sonnenglas\MyDHL\Exceptions\InvalidArgumentException;
 use Sonnenglas\MyDHL\Services\TrackingService;
 use Sonnenglas\MyDHL\ValueObjects\PickupStatus;
 use Tests\TestCase;
@@ -21,6 +22,7 @@ final class TrackingServiceTest extends TestCase
                 [
                     'trackingView' => TrackingService::VIEW_ALL_CHECKPOINTS,
                     'levelOfDetail' => TrackingService::DETAIL_ALL,
+                    'requestGMTOffsetPerEvent' => 'true',
                 ],
             )
             ->willReturn(self::loadJsonFixture('fixtures/tracking_picked_up.json'));
@@ -68,6 +70,7 @@ final class TrackingServiceTest extends TestCase
                 [
                     'trackingView' => 'shipment-details-only',
                     'levelOfDetail' => 'shipment',
+                    'requestGMTOffsetPerEvent' => 'true',
                 ],
             )
             ->willReturn(['shipments' => []]);
@@ -77,5 +80,21 @@ final class TrackingServiceTest extends TestCase
             TrackingService::VIEW_SHIPMENT_DETAILS,
             TrackingService::DETAIL_SHIPMENT,
         );
+    }
+
+    public function testTrackBatchRejectsMoreWaybillsThanDhlAccepts(): void
+    {
+        $client = $this->createMock(Client::class);
+        $client->expects(self::never())->method('get');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('must not exceed 200');
+
+        $waybills = array_map(
+            static fn (int $i): string => (string) (1000000000 + $i),
+            range(1, TrackingService::MAX_BATCH_SIZE + 1),
+        );
+
+        (new TrackingService($client))->trackBatch($waybills);
     }
 }

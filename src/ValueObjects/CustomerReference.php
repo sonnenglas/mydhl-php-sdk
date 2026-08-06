@@ -7,20 +7,32 @@ namespace Sonnenglas\MyDHL\ValueObjects;
 use Sonnenglas\MyDHL\Exceptions\InvalidArgumentException;
 
 /**
- * Customer-supplied reference (PO number, order ID, MRN, etc.) attached to a
- * shipment, line item, invoice, or piece.
+ * Customer-supplied reference (purchase order, order ID, MRN, ...) attached to
+ * the shipment as `customerReferences[]`.
  *
- * @see https://developer.dhl.com/api-reference/dhl-express-mydhl-api — schema
- *      `supermodelIoLogisticsExpressReference`. The `typeCode` enum is large
- *      (CU, CO, AAO, FF, FN, IBC, LLR, OBC, PRN, ACP, ACS, ACR, CDN, STD,
- *      AFM, ...). We don't enforce it client-side because the list grows.
+ * DHL uses a different, closed `typeCode` enum at every position a reference can
+ * appear — the shipment-level list below is much narrower than the package-level
+ * one, so codes copied from package examples are rejected here.
  */
 final class CustomerReference
 {
     public const TYPE_CONSIGNOR = 'CU';
-    public const TYPE_BUYER_ORDER = 'CO';
-    public const TYPE_RECEIVER_REFERENCE = 'AAO';
-    public const TYPE_CUSTOMS_DECLARATION = 'CDN';
+    public const TYPE_PURCHASE_ORDER = 'PON';
+    public const TYPE_ORDER_ID = 'OID';
+    public const TYPE_CONTRACT_NUMBER = 'CN';
+    public const TYPE_CUSTOMER_IDENTIFIER = 'CID';
+    public const TYPE_MOVEMENT_REFERENCE = 'MRN';
+    public const TYPE_RMA = 'RMA';
+
+    /**
+     * Every shipment-level `customerReferences[].typeCode` DHL accepts.
+     *
+     * @var list<string>
+     */
+    public const ALLOWED_TYPE_CODES = [
+        'AAJ', 'ACL', 'AFE', 'AFM', 'CID', 'CN', 'CU', 'DGC', 'ITN', 'LCQ',
+        'MRN', 'OID', 'PON', 'RMA', 'UCN', 'WLK',
+    ];
 
     public function __construct(
         public readonly string $value,
@@ -30,8 +42,11 @@ final class CustomerReference
             throw new InvalidArgumentException('Customer reference value must be 1-35 characters.');
         }
 
-        if ($this->typeCode === '') {
-            throw new InvalidArgumentException('Customer reference typeCode must not be empty.');
+        if (!in_array($this->typeCode, self::ALLOWED_TYPE_CODES, true)) {
+            throw new InvalidArgumentException(
+                "Customer reference typeCode '{$this->typeCode}' is not accepted by DHL at shipment level. Allowed: "
+                . implode(', ', self::ALLOWED_TYPE_CODES) . '.',
+            );
         }
     }
 

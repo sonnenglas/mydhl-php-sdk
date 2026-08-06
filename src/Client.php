@@ -10,7 +10,12 @@ use Sonnenglas\MyDHL\Exceptions\ClientException;
 
 class Client
 {
-    public const API_VERSION = '3.2.0';
+    /**
+     * Interface version sent in the `x-version` header. DHL declares this
+     * parameter required with the spec version as its default, so it has to
+     * track the spec the payloads are built against.
+     */
+    public const API_VERSION = '3.3.1';
 
     protected const URI_PRODUCTION = 'https://express.api.dhl.com/mydhlapi/';
     protected const URI_TEST = 'https://express.api.dhl.com/mydhlapi/test/';

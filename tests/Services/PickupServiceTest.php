@@ -28,7 +28,7 @@ final class PickupServiceTest extends TestCase
                 'pickups/PRG260804152188',
                 self::callback(static function (array $payload): bool {
                     return $payload['dispatchConfirmationNumber'] === 'PRG260804152188'
-                        && $payload['originalShipperAccountNumber'] === '141163938'
+                        && $payload['originalShipperAccountNumber'] === '123456789'
                         && $payload['plannedPickupDateAndTime'] === '2026-08-04T12:00:00 GMT+02:00';
                 }),
             )
@@ -68,13 +68,13 @@ final class PickupServiceTest extends TestCase
     {
         return new UpdatePickupRequest(
             dispatchConfirmationNumber: 'PRG260804152188',
-            originalShipperAccountNumber: '141163938',
+            originalShipperAccountNumber: '123456789',
             pickup: new PickupRequest(
                 plannedPickupDateAndTime: new DateTimeImmutable(
                     '2026-08-04 12:00:00',
                     new DateTimeZone('Europe/Berlin'),
                 ),
-                accounts: [new Account(typeCode: 'shipper', number: '141163938')],
+                accounts: [new Account(typeCode: 'shipper', number: '123456789')],
                 shipperAddress: new Address(
                     addressLine1: 'Marschstr. 94',
                     countryCode: 'DE',

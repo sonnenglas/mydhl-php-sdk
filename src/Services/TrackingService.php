@@ -24,6 +24,9 @@ class TrackingService
     public const DETAIL_PIECE = 'piece';
     public const DETAIL_ALL = 'all';
 
+    /** Waybills DHL accepts in one `GET /tracking` call. */
+    public const MAX_BATCH_SIZE = 200;
+
     /** @var array<string, mixed> */
     private array $lastResponse = [];
 
@@ -33,6 +36,10 @@ class TrackingService
 
     /**
      * Track a single shipment by its waybill number.
+     *
+     * DHL omits the GMT offset of every scan unless it is asked for, which would
+     * leave `TrackingEvent::getOccurredAt()` interpreting timestamps in the local
+     * timezone of whatever machine runs this code — so we always ask.
      *
      * @throws ClientException
      */
@@ -49,6 +56,7 @@ class TrackingService
         $this->lastResponse = $this->client->get($uri, [
             'trackingView' => $trackingView,
             'levelOfDetail' => $levelOfDetail,
+            'requestGMTOffsetPerEvent' => 'true',
         ]);
 
         $shipments = (new TrackingResponseParser($this->lastResponse))->parse();
@@ -57,7 +65,10 @@ class TrackingService
     }
 
     /**
-     * Track up to a few hundred shipments in a single call.
+     * Track up to `self::MAX_BATCH_SIZE` shipments in a single call.
+     *
+     * Note that the batch endpoint has no GMT-offset option, so scans returned
+     * here carry no timezone — use `track()` when event timestamps matter.
      *
      * @param list<string> $shipmentTrackingNumbers
      * @return list<TrackedShipment>
@@ -70,6 +81,12 @@ class TrackingService
     ): array {
         if ($shipmentTrackingNumbers === []) {
             throw new InvalidArgumentException('shipmentTrackingNumbers must not be empty.');
+        }
+
+        if (count($shipmentTrackingNumbers) > self::MAX_BATCH_SIZE) {
+            throw new InvalidArgumentException(
+                'shipmentTrackingNumbers must not exceed ' . self::MAX_BATCH_SIZE . ' entries per call.',
+            );
         }
 
         $this->lastResponse = $this->client->get('tracking', [
