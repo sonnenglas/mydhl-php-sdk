@@ -43,6 +43,7 @@ composer require sonnenglas/mydhl-php-sdk
 | Create a DHL Express pickup booking request                 | ✅         |
 | Cancel a DHL Express pickup booking request                 | ✅         |
 | Update pickup information                                   | ✅         |
+| Check whether a pickup was actually collected (via tracking) | ✅         |
 | **IDENTIFIER**                                              |           |
 | Allocate identifiers upfront                                | ❌         |
 | **ADDRESS**                                                 |           |
@@ -235,6 +236,40 @@ $tracked = $myDhl->getTrackingService()->trackBatch([
     '1234567890', '0987654321',
 ]);
 ```
+
+### Check whether a pickup actually happened
+
+MyDHL has no read endpoint for pickups — `/pickups` only accepts POST, PATCH and DELETE.
+A dispatch confirmation number therefore proves that the *booking* was accepted, not that a
+courier ever showed up. The scans are the only evidence:
+
+```php
+use Sonnenglas\MyDHL\ValueObjects\PickupStatus;
+
+$status = $myDhl->getTrackingService()->getPickupStatus('1234567890');
+
+match ($status) {
+    PickupStatus::Collected    => 'courier collected it',
+    PickupStatus::Scanned      => 'in the network, but no pickup scan',
+    PickupStatus::NotCollected => 'DHL never saw the parcel',
+    null                       => 'DHL does not know this waybill',
+};
+```
+
+`NotCollected` is the one worth alerting on: a booked pickup with no scan hours later means
+the parcel is still sitting in the warehouse. The same answer is available on the shipment
+itself, together with the scan behind it:
+
+```php
+$tracked = $myDhl->getTrackingService()->track('1234567890');
+
+$tracked->getPickupStatus();               // PickupStatus
+$tracked->getPickedUpAt();                 // ?DateTimeImmutable
+$tracked->getPickupEvent()?->description;  // 'Shipment picked up'
+$tracked->hasAnyScan();
+```
+
+Piece-level scans count too — DHL does not always mirror them onto the shipment.
 
 ### Book / update / cancel a courier pickup separately
 

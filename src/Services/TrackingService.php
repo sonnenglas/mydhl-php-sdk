@@ -8,13 +8,17 @@ use Sonnenglas\MyDHL\Client;
 use Sonnenglas\MyDHL\Exceptions\ClientException;
 use Sonnenglas\MyDHL\Exceptions\InvalidArgumentException;
 use Sonnenglas\MyDHL\ResponseParsers\TrackingResponseParser;
+use Sonnenglas\MyDHL\ValueObjects\PickupStatus;
 use Sonnenglas\MyDHL\ValueObjects\TrackedShipment;
 
 class TrackingService
 {
     public const VIEW_ALL_CHECKPOINTS = 'all-checkpoints';
+    public const VIEW_ALL_CHECKPOINTS_WITH_REMARKS = 'all-checkpoints-with-remarks';
     public const VIEW_LAST_CHECKPOINT = 'last-checkpoint';
-    public const VIEW_SHIPMENT_DETAILS = 'shipment-details';
+    public const VIEW_SHIPMENT_DETAILS = 'shipment-details-only';
+    public const VIEW_ADVANCE_SHIPMENT = 'advance-shipment';
+    public const VIEW_BBX_CHILDREN = 'bbx-children';
 
     public const DETAIL_SHIPMENT = 'shipment';
     public const DETAIL_PIECE = 'piece';
@@ -75,6 +79,23 @@ class TrackingService
         ]);
 
         return (new TrackingResponseParser($this->lastResponse))->parse();
+    }
+
+    /**
+     * Whether DHL actually collected a shipment.
+     *
+     * A booked pickup cannot be queried — MyDHL offers no GET on `/pickups`, so
+     * a dispatch confirmation number only proves the booking was accepted, not
+     * that a courier came. The scans are the sole evidence: no scan at all
+     * means the parcel never reached DHL, however long ago it was booked.
+     *
+     * Returns null when DHL does not know the waybill.
+     *
+     * @throws ClientException
+     */
+    public function getPickupStatus(string $shipmentTrackingNumber): ?PickupStatus
+    {
+        return $this->track($shipmentTrackingNumber)?->getPickupStatus();
     }
 
     /**

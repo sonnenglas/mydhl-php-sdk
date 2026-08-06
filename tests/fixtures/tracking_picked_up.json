@@ -1,0 +1,53 @@
+{
+    "shipments": [
+        {
+            "shipmentTrackingNumber": "8339307760",
+            "status": "Success",
+            "shipmentTimestamp": "2026-08-04T10:00:00",
+            "productCode": "P",
+            "description": "GLASS CARAFE WITH SOLAR LIGHT",
+            "totalWeight": 1.3,
+            "unitOfMeasurements": "metric",
+            "events": [
+                {
+                    "date": "2026-08-04",
+                    "time": "16:41:00",
+                    "GMTOffset": "+02:00",
+                    "typeCode": "PL",
+                    "description": "Processed at KEL - Neumuenster-DE",
+                    "serviceArea": [
+                        {
+                            "code": "KEL",
+                            "description": "Neumuenster-DE"
+                        }
+                    ],
+                    "signedBy": ""
+                },
+                {
+                    "date": "2026-08-04",
+                    "time": "13:12:00",
+                    "GMTOffset": "+02:00",
+                    "typeCode": "PU",
+                    "description": "Shipment picked up",
+                    "serviceArea": [
+                        {
+                            "code": "KEL",
+                            "description": "Neumuenster-DE"
+                        }
+                    ],
+                    "signedBy": ""
+                }
+            ],
+            "numberOfPieces": 1,
+            "pieces": [
+                {
+                    "number": 1,
+                    "shipmentTrackingNumber": "8339307760",
+                    "trackingNumber": "JD014600012766015192",
+                    "weight": 1.3,
+                    "events": []
+                }
+            ]
+        }
+    ]
+}

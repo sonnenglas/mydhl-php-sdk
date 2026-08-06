@@ -10,6 +10,12 @@ use Exception;
 final class TrackingEvent
 {
     /**
+     * Event type code DHL reports for "Shipment picked up" — the only scan that
+     * proves a courier actually collected the parcel.
+     */
+    public const TYPE_PICKED_UP = 'PU';
+
+    /**
      * @param list<array{code?: string, description?: string}> $serviceArea
      */
     public function __construct(
@@ -36,5 +42,10 @@ final class TrackingEvent
         }
 
         return new DateTimeImmutable($this->date . ' ' . $this->time . ($this->gmtOffset ?? ''));
+    }
+
+    public function isPickup(): bool
+    {
+        return $this->typeCode === self::TYPE_PICKED_UP;
     }
 }
