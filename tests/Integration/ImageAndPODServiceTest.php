@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration;
 
-use GuzzleHttp\Exception\ClientException as GuzzleClientException;
+use Sonnenglas\MyDHL\Exceptions\ClientException;
 use Sonnenglas\MyDHL\Services\ImageService;
 
 /**
@@ -27,7 +27,7 @@ final class ImageAndPODServiceTest extends IntegrationTestCase
                 pickupYearAndMonth: date('Y-m'),
             );
             self::assertContainsOnlyInstancesOf(\Sonnenglas\MyDHL\ValueObjects\DhlDocument::class, $documents);
-        } catch (GuzzleClientException $e) {
+        } catch (ClientException $e) {
             self::assertEndpointReachable($e, 'get-image');
         }
     }
@@ -40,7 +40,7 @@ final class ImageAndPODServiceTest extends IntegrationTestCase
                 shipperAccountNumber: $this->accountNumber,
             );
             self::assertContainsOnlyInstancesOf(\Sonnenglas\MyDHL\ValueObjects\DhlDocument::class, $documents);
-        } catch (GuzzleClientException $e) {
+        } catch (ClientException $e) {
             self::assertEndpointReachable($e, 'proof-of-delivery');
         }
     }
@@ -50,10 +50,10 @@ final class ImageAndPODServiceTest extends IntegrationTestCase
      * if DHL replies with one of the documented "no-data" / "not-enabled"
      * states. Anything else means the SDK built a malformed request.
      */
-    private static function assertEndpointReachable(GuzzleClientException $e, string $context): void
+    private static function assertEndpointReachable(ClientException $e, string $context): void
     {
-        $status = $e->getResponse()->getStatusCode();
-        $body = (string) $e->getResponse()->getBody();
+        $status = $e->getStatusCode();
+        $body = $e->getResponseBody() ?? '';
 
         if ($status === 403 && str_contains($body, '8032')) {
             self::markTestSkipped("Sandbox account not authorized for {$context}: {$body}");

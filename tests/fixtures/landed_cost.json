@@ -1,0 +1,131 @@
+{
+  "products": [
+    {
+      "totalPrice": [
+        {
+          "priceCurrency": "AUD",
+          "price": 6078.22
+        }
+      ],
+      "detailedPriceBreakdown": [
+        {
+          "priceCurrency": "AUD",
+          "breakdown": [
+            {
+              "name": "SINSV",
+              "price": 10,
+              "priceCurrency": "AUD"
+            },
+            {
+              "name": "MACHG",
+              "price": 0,
+              "priceCurrency": "AUD"
+            },
+            {
+              "name": "SCUSV",
+              "price": 5000,
+              "priceCurrency": "AUD"
+            },
+            {
+              "name": "SPRQN",
+              "price": 204.19,
+              "priceCurrency": "GBP"
+            },
+            {
+              "name": "STSCH",
+              "price": 106.09,
+              "priceCurrency": "AUD"
+            },
+            {
+              "name": "EMERGENCY SITUATION",
+              "serviceCode": "CR",
+              "price": 5.4,
+              "priceCurrency": "GBP"
+            },
+            {
+              "name": "FUEL SURCHARGE",
+              "serviceCode": "FF",
+              "price": 44.54,
+              "priceCurrency": "GBP"
+            },
+            {
+              "name": "Duty Tax Paid",
+              "serviceCode": "DD",
+              "price": 15,
+              "priceCurrency": "EUR"
+            },
+            {
+              "name": "TOTAL DUTIES",
+              "typeCode": "DUTY",
+              "price": 0,
+              "priceCurrency": "AUD"
+            },
+            {
+              "name": "TOTAL TAXES",
+              "typeCode": "TAX",
+              "price": 534.92,
+              "priceCurrency": "AUD"
+            },
+            {
+              "name": "TOTAL FEES",
+              "typeCode": "FEE",
+              "price": 88,
+              "priceCurrency": "AUD"
+            },
+            {
+              "name": "IMPORT_PROCESSING_CHARGE",
+              "typeCode": "FEE",
+              "price": 50,
+              "priceCurrency": "AUD",
+              "tariffRateFormula": "AUD 50"
+            },
+            {
+              "name": "IDCA",
+              "typeCode": "FEE",
+              "price": 38,
+              "priceCurrency": "AUD",
+              "tariffRateFormula": "AUD 38"
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "number": 1,
+          "breakdown": [
+            {
+              "name": "CIF",
+              "price": 5349.21,
+              "priceCurrency": "AUD",
+              "tariffRateFormula": "COST + INSURANCE + FREIGHT"
+            },
+            {
+              "name": "ADDITIONAL_DUTY",
+              "typeCode": "DUTY",
+              "price": 0,
+              "priceCurrency": "AUD",
+              "tariffRateFormula": "(COST * 0)"
+            },
+            {
+              "name": "DUTY",
+              "typeCode": "DUTY",
+              "price": 0,
+              "priceCurrency": "AUD",
+              "tariffRateFormula": "(COST * 0)"
+            },
+            {
+              "name": "GST",
+              "typeCode": "TAX",
+              "price": 534.92,
+              "priceCurrency": "AUD",
+              "tariffRateFormula": "(0.1 * (CIF + DUTY + WINE_EQUALISATION_TAX + ADDITIONAL_DUTY))"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "warnings": [
+    "200203: #/items/number:1/ The provided HS code is not a valid full Import HS code. Ballpark landed cost is estimated using the provided 6-digit HS Code."
+  ]
+}

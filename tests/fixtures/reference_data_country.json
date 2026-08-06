@@ -1,0 +1,27 @@
+{
+  "referenceData": [
+    {
+      "datasetName": "country",
+      "dataSetCaptions": "Country reference data",
+      "data": [
+        [
+          { "attribute": "countryCode", "value": "DE" },
+          { "attribute": "countryName", "value": "GERMANY" },
+          { "attribute": "regionCode", "value": "EU" },
+          { "attribute": "unitOfMeasureWeight", "value": "KG" },
+          { "attribute": "currencyCode", "value": "EUR" }
+        ],
+        [
+          { "attribute": "countryCode", "value": "PL" },
+          { "attribute": "countryName", "value": "POLAND" },
+          { "attribute": "regionCode", "value": "EU" },
+          { "attribute": "unitOfMeasureWeight", "value": "KG" },
+          { "attribute": "currencyCode", "value": "PLN" }
+        ]
+      ]
+    }
+  ],
+  "warnings": [
+    "some values provided may be invalid"
+  ]
+}

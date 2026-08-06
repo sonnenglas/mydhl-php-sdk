@@ -1,0 +1,19 @@
+{
+  "warnings": ["The postal code was corrected to the nearest serviceable area."],
+  "address": [
+    {
+      "countryCode": "DE",
+      "postalCode": "10117",
+      "cityName": "BERLIN",
+      "serviceArea": {
+        "code": "BER",
+        "description": "BERLIN-GERMANY",
+        "GMTOffset": "+02:00"
+      }
+    },
+    {
+      "countryCode": "DE",
+      "postalCode": "10119"
+    }
+  ]
+}

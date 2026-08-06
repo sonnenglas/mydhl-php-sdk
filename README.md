@@ -25,18 +25,18 @@ composer require sonnenglas/mydhl-php-sdk
 |-------------------------------------------------------------|-----------|
 | **RATING**                                                  |           |
 | Retrieve Rates for a one-piece Shipment                     | ✅         |
-| Retrieve Rates for Multi-piece Shipments                    | ❌         |
-| Landed Cost                                                 | ❌         |
+| Retrieve Rates for Multi-piece Shipments                    | ✅         |
+| Landed Cost                                                 | ✅         |
 | **PRODUCT**                                                 |           |
-| Retrieve DHL Express products                               | ❌         |
+| Retrieve DHL Express products                               | ✅         |
 | **SHIPMENT**                                                |           |
 | Create Shipment                                             | ✅         |
 | Customs / international shipments (export declaration)      | ✅         |
 | Re-download archived shipment documents                     | ✅         |
 | Electronic Proof of Delivery                                | ✅         |
-| Add pieces to an existing shipment                          | ❌         |
-| Upload updated customs docs for shipment                    | ❌         |
-| Upload Commercial Invoice Data for shipment                 | ❌         |
+| Add pieces to an existing shipment                          | ✅         |
+| Upload updated customs docs for shipment                    | ✅         |
+| Upload Commercial Invoice Data for shipment                 | ✅         |
 | **TRACKING**                                                |           |
 | Track a single DHL Express Shipment                         | ✅         |
 | Track multiple DHL Express Shipments (batch)                | ✅         |
@@ -46,29 +46,58 @@ composer require sonnenglas/mydhl-php-sdk
 | Update pickup information                                   | ✅         |
 | Check whether a pickup was actually collected (via tracking) | ✅         |
 | **IDENTIFIER**                                              |           |
-| Allocate identifiers upfront                                | ❌         |
+| Allocate identifiers upfront                                | ✅         |
 | **ADDRESS**                                                 |           |
-| Validate DHL Express pickup/delivery capability             | ❌         |
+| Validate DHL Express pickup/delivery capability             | ✅         |
 | **INVOICE**                                                 |           |
-| Upload Commercial Invoice data                              | ❌         |
+| Upload Commercial Invoice data                              | ✅         |
 | **SERVICE POINTS / REFERENCE DATA**                         |           |
-| Look up servicepoints / reference data                      | ❌         |
+| Look up servicepoints / reference data                      | ✅         |
 | **EARLY SHIPMENT SCREENING**                                |           |
-| Screen break-bulk baby shipments                            | ❌         |
+| Screen break-bulk baby shipments                            | ✅         |
 
 ## Design
 
 The SDK splits responsibilities between **value objects** (immutable, validated request payloads) and **services** (thin transport that talk to DHL):
 
 - `RateRequest`, `ShipmentRequest`, `PickupRequest`, `Pickup`, `ExportDeclaration`, … — immutable inputs, validated in their constructors.
-- `RateService::getRates(RateRequest)` — returns `Rate[]`.
-- `ShipmentService::createShipment(ShipmentRequest)` — returns `Shipment`.
+- `RateService::getRates(RateRequest)` / `getRatesForMultiPieceShipment(MultiPieceRateRequest)` — return `Rate[]`.
+- `LandedCostService::getLandedCost(LandedCostRequest)` — duties, taxes and fees before shipping.
+- `ProductService::getProducts(ProductRequest)` — available products without full pricing.
+- `ShipmentService::createShipment(ShipmentRequest)` — returns `Shipment`; plus `addPieces(...)`, `uploadImage(...)`, `uploadInvoiceData(...)` for existing shipments.
 - `TrackingService::track(...)` / `trackBatch(...)`
 - `PickupService::book(...)` / `update(...)` / `cancel(...)`
 - `ImageService::getImages(...)` — re-download archived customs/waybill PDFs.
 - `ProofOfDeliveryService::getProofOfDelivery(...)`
+- `AddressService::validate(...)` / `isServiceable(...)` — pickup/delivery capability checks.
+- `IdentifierService::allocate(...)` — pre-allocate waybill / invoice-reference identifiers.
+- `InvoiceService::uploadInvoiceData(...)` — standalone Commercial Invoice data upload.
+- `ServicePointService::search(...)` / `findByAddress(...)` / `findByCoordinates(...)`
+- `ReferenceDataService::get(...)` — country lists, service codes and other datasets.
+- `EarlyShipmentScreeningService::screen(...)` — pre-screen break-bulk baby shipments.
 
 Every required field is a constructor parameter, so missing data fails at request-build time, not somewhere inside the API call.
+
+Every `getXService()` call hands back the same instance for the lifetime of the `MyDHL` object, so `getLastRawResponse()` still returns the payload of the call you just made.
+
+### Error handling
+
+HTTP and transport failures surface as `Sonnenglas\MyDHL\Exceptions\ClientException` — Guzzle exceptions never leak out of the SDK:
+
+```php
+use Sonnenglas\MyDHL\Exceptions\ClientException;
+
+try {
+    $rates = $myDhl->getRateService()->getRates($request);
+} catch (ClientException $e) {
+    $e->getStatusCode();   // int, or null when DHL never answered (DNS, timeout, TLS)
+    $e->getCode();         // same status code, 0 when there was no response
+    $e->getResponseBody(); // full raw body, including DHL's `additionalDetails` problem list
+    $e->getPrevious();     // the original Guzzle exception
+}
+```
+
+`getMessage()` carries the method, the URI and the response body, truncated at 2 000 characters so it stays loggable — reach for `getResponseBody()` when you need the whole payload. Credentials are sent as an `Authorization` header and never appear in the message.
 
 ## Quick start
 
@@ -119,6 +148,105 @@ $request = new RateRequest(
 
 $rates = $myDhl->getRateService()->getRates($request);
 ```
+
+### Multi-piece rates
+
+For shipments with more than one package, use the POST variant:
+
+```php
+use Sonnenglas\MyDHL\ValueObjects\MultiPieceRateRequest;
+
+$rates = $myDhl->getRateService()->getRatesForMultiPieceShipment(new MultiPieceRateRequest(
+    originAddress: new RateAddress(countryCode: 'DE', postalCode: '10117', cityName: 'Berlin'),
+    destinationAddress: new RateAddress(countryCode: 'DE', postalCode: '20099', cityName: 'Hamburg'),
+    accounts: [new Account(typeCode: 'shipper', number: '123456789')],
+    packages: [
+        new Package(weight: 5, height: 20, length: 10, width: 30),
+        new Package(weight: 2, height: 10, length: 10, width: 20),
+    ],
+    plannedShippingDateAndTime: new DateTimeImmutable('tomorrow 14:00'),
+));
+```
+
+### Landed cost
+
+Estimate duties, taxes and fees for an international shipment before creating it:
+
+```php
+use Sonnenglas\MyDHL\ValueObjects\LandedCostRequest;
+use Sonnenglas\MyDHL\ValueObjects\LandedCostRequestItem;
+
+$result = $myDhl->getLandedCostService()->getLandedCost(new LandedCostRequest(
+    originAddress: new RateAddress(countryCode: 'DE', postalCode: '10117', cityName: 'Berlin'),
+    destinationAddress: new RateAddress(countryCode: 'US', postalCode: '10001', cityName: 'New York'),
+    accounts: [new Account(typeCode: 'shipper', number: '123456789')],
+    packages: [new Package(weight: 2, height: 10, length: 15, width: 20)],
+    items: [new LandedCostRequestItem(
+        number: 1,
+        quantity: 1,
+        unitPrice: 50.0,
+        unitPriceCurrencyCode: 'EUR',
+        manufacturerCountry: 'DE',
+        name: 'Solar jar',
+        commodityCode: '940541',
+        weight: 2.0,
+        weightUnitOfMeasurement: 'metric',
+    )],
+    currencyCode: 'EUR',
+));
+
+$landedCost = $result->getFirstProduct();
+
+if ($landedCost !== null) {
+    echo $landedCost->totalPrice, ' ', $landedCost->currency, "\n";
+    echo $landedCost->getTotalDuties(), ' duties, ', $landedCost->getTotalTaxes(), " taxes\n";
+}
+```
+
+`LandedCostResult::$products` holds one `LandedCost` per DHL product; `$warnings` collects anything DHL flagged about the quote.
+
+### Available products
+
+Like `/rates`, but without the full price breakdown — useful for showing which DHL products serve a lane:
+
+```php
+use Sonnenglas\MyDHL\ValueObjects\ProductRequest;
+
+$products = $myDhl->getProductService()->getProducts(new ProductRequest(
+    accountNumber: '123456789',
+    originAddress: new RateAddress(countryCode: 'DE', postalCode: '10117', cityName: 'Berlin'),
+    destinationAddress: new RateAddress(countryCode: 'DE', postalCode: '20099', cityName: 'Hamburg'),
+    package: new Package(weight: 5, height: 20, length: 10, width: 30),
+    shippingDate: new DateTimeImmutable('tomorrow'),
+));
+```
+
+### Validate an address
+
+```php
+use Sonnenglas\MyDHL\ValueObjects\AddressValidateRequest;
+
+$serviceable = $myDhl->getAddressService()->isServiceable(new AddressValidateRequest(
+    type: 'delivery', // or 'pickup'
+    countryCode: 'DE',
+    postalCode: '10117',
+    cityName: 'Berlin',
+));
+```
+
+### Allocate identifiers upfront
+
+```php
+use Sonnenglas\MyDHL\Services\IdentifierService;
+
+$identifiers = $myDhl->getIdentifierService()->allocate(
+    accountNumber: '123456789',
+    type: IdentifierService::TYPE_SID,
+    size: 5,
+);
+```
+
+`IdentifierService::TYPES` lists the codes DHL accepts: `SID` (shipment), `PID` (piece), `ASID3` / `ASID6` / `ASID12` / `ASID24` (alternative shipment identifiers) and `HUID` (handling unit). Anything else throws `InvalidArgumentException` before the call is made.
 
 ### Create a domestic shipment
 
@@ -225,6 +353,10 @@ $request = new ShipmentRequest(
     ),
 );
 ```
+
+The incoterm sits on the `ShipmentRequest` here. When the same goods are sent to
+[`upload-invoice-data`](#the-invoice-upload-declaration-is-not-the-shipment-declaration), DHL
+expects it inside the declaration instead — that endpoint uses a different schema.
 
 ### Track a shipment
 
@@ -353,6 +485,136 @@ foreach ($documents as $doc) {
 
 > `/get-image` does **not** return the transport label. The label is returned inline only at `createShipment` time. Save `Shipment::getLabelPdf()` then.
 
+### Modify an existing shipment (add pieces, upload customs docs / invoice data)
+
+All three operations target a shipment that already exists; DHL enables them per customer:
+
+```php
+use Sonnenglas\MyDHL\ValueObjects\AddPieceRequest;
+use Sonnenglas\MyDHL\ValueObjects\DocumentImage;
+use Sonnenglas\MyDHL\ValueObjects\UploadImageRequest;
+use Sonnenglas\MyDHL\ValueObjects\UploadInvoiceDataRequest;
+
+$shipmentService = $myDhl->getShipmentService();
+
+// Add a piece to a not-yet-collected shipment
+$added = $shipmentService->addPieces('1234567890', new AddPieceRequest(
+    originalPlannedShippingDate: new DateTimeImmutable('tomorrow'),
+    productCode: 'N',
+    accounts: [new Account(typeCode: 'shipper', number: '123456789')],
+    packages: [new Package(weight: 1, height: 10, length: 10, width: 10)],
+));
+
+// Upload updated customs paperwork (base64 handled internally)
+$shipmentService->uploadImage('1234567890', new UploadImageRequest(
+    originalPlannedShippingDate: new DateTimeImmutable('tomorrow'),
+    productCode: 'P',
+    accounts: [new Account(typeCode: 'shipper', number: '123456789')],
+    documentImages: [new DocumentImage(content: (string) file_get_contents('invoice.pdf'))],
+));
+
+// Upload Commercial Invoice data for the shipment (requires the PM service code)
+$shipmentService->uploadInvoiceData('1234567890', new UploadInvoiceDataRequest(
+    exportDeclarations: [$invoiceDataDeclaration],
+    currency: 'EUR',
+));
+```
+
+The standalone variant (before the shipment exists) lives on `InvoiceService`:
+
+```php
+$myDhl->getInvoiceService()->uploadInvoiceData(new UploadInvoiceDataRequest(
+    exportDeclarations: [$invoiceDataDeclaration],
+    currency: 'EUR',
+    shipmentTrackingNumber: '1234567890',
+    plannedShipDate: new DateTimeImmutable('tomorrow'),
+    accounts: [new Account(typeCode: 'shipper', number: '123456789')],
+));
+```
+
+#### The invoice-upload declaration is not the shipment declaration
+
+DHL uses two different schemas for `exportDeclaration`, and both reject unknown fields. An
+`ExportDeclaration` built for `createShipment` is therefore **not** reusable here: uploading
+invoice data additionally requires an `incoterm` on the declaration and a `function` on the
+invoice, while the invoice's `signatureName`, `signatureTitle`, `totalNetWeight` and
+`totalGrossWeight` are only accepted by `createShipment`.
+
+The SDK keeps both shapes in one pair of value objects and picks the right serialization per
+endpoint, so you only have to supply the extra fields:
+
+```php
+$invoiceDataDeclaration = new ExportDeclaration(
+    lineItems: [new LineItem(
+        number: 1,
+        description: 'Glass jar with embedded solar panel',
+        price: 50.0,
+        quantityValue: 1,
+        quantityUnit: LineItem::UNIT_PIECES,
+        manufacturerCountry: 'DE',
+        netWeight: 2.0,
+        grossWeight: 2.5,
+        exportReasonType: LineItem::REASON_PERMANENT,
+    )],
+    invoice: new Invoice(
+        number: 'INV-1001',
+        date: new DateTimeImmutable('today'),
+        function: Invoice::FUNCTION_EXPORT, // import | export | both — required here
+    ),
+    incoterm: new Incoterm('DAP'),          // required here, top-level on createShipment
+);
+```
+
+Both extra arguments are optional on the constructor (so shipment declarations stay unchanged)
+but validated when the upload request is built, which means a missing one fails locally instead
+of coming back as a 422.
+
+### Service points
+
+```php
+$servicePoints = $myDhl->getServicePointService()->findByAddress('Friedrichstraße 155, Berlin', 'DE');
+
+foreach ($servicePoints as $servicePoint) {
+    echo $servicePoint->servicePointName, ' — ', $servicePoint->distance, "\n";
+}
+```
+
+`search(ServicePointRequest)` exposes the full query surface (geo radius, capabilities, opening hours, …).
+
+### Reference data
+
+```php
+use Sonnenglas\MyDHL\Services\ReferenceDataService;
+
+$dataset = $myDhl->getReferenceDataService()->getDataset(ReferenceDataService::DATASET_COUNTRY);
+
+$germany = $dataset?->findRow('countryCode', 'DE');
+```
+
+`getDataset()` returns `null` when DHL has no rows for the dataset; use `get()` instead when you want the full `ReferenceDataResult` wrapper. `ReferenceDataService::ALLOWED_DATASETS` lists every dataset DHL publishes (countries, currencies, service codes, …). Rows are returned as raw associative arrays because each dataset has its own schema.
+
+### Early shipment screening
+
+Pre-screen break-bulk baby shipments before tendering them:
+
+```php
+use Sonnenglas\MyDHL\ValueObjects\EarlyShipmentScreeningRequest;
+
+$screening = $myDhl->getEarlyShipmentScreeningService()->screen(new EarlyShipmentScreeningRequest(
+    plannedShippingDateAndTime: new DateTimeImmutable('tomorrow 14:00'),
+    productCode: 'P',
+    shipperAddress: $shipperAddress,
+    shipperContact: $shipperContact,
+    receiverAddress: $receiverAddress,
+    receiverContact: $receiverContact,
+    accounts: [new Account(typeCode: 'shipper', number: '123456789')],
+));
+
+if ($screening->isGreen()) {
+    // safe to tender
+}
+```
+
 ### Proof of Delivery
 
 ```php
@@ -365,6 +627,7 @@ $pods = $myDhl->getProofOfDeliveryService()->getProofOfDelivery(
 Full examples:
 
 - [Check Rate](examples/checkRate.php)
+- [Landed Cost](examples/landedCost.php)
 - [Create Shipment](examples/createShipment.php)
 - [Track Shipment](examples/trackShipment.php)
 
@@ -394,7 +657,7 @@ Without these env vars the integration suite **auto-skips**, so contributor lapt
 
 ## Upgrading
 
-- **From 2.x → 3.0:** see [`UPGRADE-2.x-to-3.0.md`](UPGRADE-2.x-to-3.0.md). Realigns the payloads with DHL spec 3.3.1: `description` and `incoterm` are now required on every shipment, the `RegistrationNumber` and `CustomerReference` type codes are validated against DHL's enums (several constants changed value), and `trackBatch()` enforces the 200-waybill limit.
+- **From 2.x → 3.0:** see [`UPGRADE-2.x-to-3.0.md`](UPGRADE-2.x-to-3.0.md). Covers every remaining endpoint of spec 3.3.1 and realigns the existing payloads with it: failed requests now throw the SDK's own `ClientException` instead of a Guzzle exception, service getters return a shared instance, `description` and `incoterm` are required on every shipment, the `RegistrationNumber` and `CustomerReference` type codes are validated against DHL's enums (several constants changed value), and `trackBatch()` enforces the 200-waybill limit.
 - **From 1.x → 2.0:** see [`UPGRADE-1.x-to-2.0.md`](UPGRADE-1.x-to-2.0.md). Most callers only need to update the `Shipment` response getters that became nullable; international shipments need the new `ExportDeclaration` / `declaredValue` arguments.
 - **From 0.x → 1.0:** the fluent setter API on services was replaced by immutable Request VOs. See the 1.0 release notes.
 

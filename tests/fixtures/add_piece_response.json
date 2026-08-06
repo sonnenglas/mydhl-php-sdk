@@ -1,0 +1,20 @@
+{
+    "shipmentTrackingNumber": "1234567890",
+    "packages": [
+        {
+            "referenceNumber": 3,
+            "trackingNumber": "JD014600011122334455",
+            "volumetricWeight": 3.5
+        }
+    ],
+    "documents": [
+        {
+            "imageFormat": "PDF",
+            "content": "JVBERi0xLjQK",
+            "typeCode": "label"
+        }
+    ],
+    "warnings": [
+        "The requested product code is not available for the given route"
+    ]
+}

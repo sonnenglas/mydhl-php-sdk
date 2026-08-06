@@ -17,6 +17,9 @@ final class ExportDeclaration
 
     /**
      * @param array<int, mixed> $lineItems Validated at runtime to be non-empty list of LineItem.
+     * @param ?Incoterm $incoterm Required by `upload-invoice-data`, where the incoterm sits
+     *        inside the declaration. createShipment carries it at the top level instead and
+     *        rejects it here, so it is only serialized by {@see toInvoiceDataArray()}.
      */
     public function __construct(
         public readonly array $lineItems,
@@ -25,6 +28,7 @@ final class ExportDeclaration
         public readonly ?string $exportReasonType = null,
         public readonly ?string $shipmentType = null,
         public readonly ?string $placeOfIncoterm = null,
+        public readonly ?Incoterm $incoterm = null,
     ) {
         if ($lineItems === []) {
             throw new InvalidArgumentException('ExportDeclaration requires at least one line item.');
@@ -56,6 +60,51 @@ final class ExportDeclaration
 
         foreach ([
             'exportReason' => $this->exportReason,
+            'exportReasonType' => $this->exportReasonType,
+            'shipmentType' => $this->shipmentType,
+            'placeOfIncoterm' => $this->placeOfIncoterm,
+        ] as $key => $value) {
+            if ($value !== null) {
+                $result[$key] = $value;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Shape for `upload-invoice-data`: `incoterm` and `invoice` are mandatory there,
+     * and `exportReason` does not exist in that schema.
+     *
+     * @return array<string, mixed>
+     */
+    public function toInvoiceDataArray(): array
+    {
+        if ($this->incoterm === null) {
+            throw new InvalidArgumentException(
+                'ExportDeclaration requires an incoterm when uploading commercial invoice data.',
+            );
+        }
+
+        if ($this->invoice === null) {
+            throw new InvalidArgumentException(
+                'ExportDeclaration requires an invoice when uploading commercial invoice data.',
+            );
+        }
+
+        $items = [];
+        foreach ($this->lineItems as $item) {
+            assert($item instanceof LineItem);
+            $items[] = $item->toArray();
+        }
+
+        $result = [
+            'lineItems' => $items,
+            'invoice' => $this->invoice->toInvoiceDataArray(),
+            'incoterm' => (string) $this->incoterm,
+        ];
+
+        foreach ([
             'exportReasonType' => $this->exportReasonType,
             'shipmentType' => $this->shipmentType,
             'placeOfIncoterm' => $this->placeOfIncoterm,

@@ -1,0 +1,119 @@
+{
+  "status": {
+    "statusCode": 1,
+    "statusMessage": "OK"
+  },
+  "searchAddress": "Alexanderplatz, Berlin",
+  "searchLocation": {
+    "latitude": 52.5219184,
+    "longitude": 13.4132147,
+    "suggestion": {
+      "label": null,
+      "value": null,
+      "latitude": 52.5219184,
+      "longitude": 13.4132147,
+      "countryCode": "DE",
+      "placeId": "ChIJ_bQuCXNRqEcR9uSVbvfzFxU",
+      "providerId": null
+    }
+  },
+  "mapCulture": "de-DE",
+  "mapLanguage": "de-DE",
+  "servicePoints": [
+    {
+      "facilityId": "BER001",
+      "facilityTypeCode": "EC",
+      "serviceAreaCode": "BER",
+      "servicePointName": "DHL Service Point",
+      "servicePointNameFormatted": "DHL Service Point",
+      "localName": "Buchhandlung am Alex",
+      "servicePointType": "PARTNER",
+      "address": {
+        "addressLine1": "Rathausstrasse 5",
+        "addressLine2": "Eingang Hof",
+        "addressLine3": null,
+        "street": null,
+        "houseNumber": null,
+        "city": "BERLIN",
+        "zipCode": "10178",
+        "state": null,
+        "country": "DE",
+        "countryDivisionCode": null,
+        "html": null
+      },
+      "geoLocation": {
+        "latitude": 52.5205,
+        "longitude": 13.4145,
+        "suggestion": null
+      },
+      "distance": "0.31 km",
+      "shippingCutOffTime": "16:00:00.000",
+      "openingHours": {
+        "html": null,
+        "holidayOpeningHoursHtml": null,
+        "holidays": {
+          "open": [],
+          "closed": [
+            { "from": "25-12-2026", "to": "26-12-2026" }
+          ]
+        },
+        "openingHours": [
+          { "dayOfWeek": "MONDAY", "openingTime": "09:00", "closingTime": "13:00" },
+          { "dayOfWeek": "MONDAY", "openingTime": "14:00", "closingTime": "18:00" },
+          { "dayOfWeek": "TUESDAY", "openingTime": "09:00", "closingTime": "18:00" }
+        ]
+      },
+      "servicePointCapabilities": {
+        "parkingAvailable": false,
+        "disabledAccess": true,
+        "shipmentDropOff": true,
+        "shipmentCollection": true,
+        "internationalShipping": true,
+        "domesticShipping": true,
+        "accountShippers": true,
+        "labelPrinting": true,
+        "insurance": false,
+        "importCharges": false,
+        "packaging": false,
+        "payWithCash": true,
+        "payWithCreditCard": false,
+        "pieceWeightLimit": 25,
+        "pieceWeightLimitUnit": "KG",
+        "pieceDimensionsLimit": { "L": 55, "W": 45, "H": 40 },
+        "pieceDimensionsLimitUnit": "CM",
+        "pieceCountLimit": 5,
+        "prePrintReturnLabel": true,
+        "labelFree": false,
+        "html": null,
+        "capabilityCodes": "73,74,78,79,81,86,87"
+      },
+      "contactDetails": {
+        "phoneNumber": "0228 5401 0000",
+        "email": null,
+        "linkUri": null,
+        "html": null
+      },
+      "distanceValue": "0.31",
+      "distanceMetric": 0.31,
+      "svpStatus": "A"
+    },
+    {
+      "facilityId": "BER002",
+      "serviceAreaCode": "BER",
+      "servicePointName": "DHL Express Station",
+      "servicePointType": "STATION",
+      "address": {
+        "addressLine1": "Karl-Liebknecht-Strasse 29",
+        "city": "BERLIN",
+        "zipCode": "10178",
+        "country": "DE"
+      },
+      "geoLocation": {
+        "latitude": 52.5233,
+        "longitude": 13.4098
+      },
+      "distance": "0.62 km",
+      "distanceMetric": 0.62
+    }
+  ]
+}

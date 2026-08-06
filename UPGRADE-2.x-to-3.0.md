@@ -1,8 +1,42 @@
 # Upgrading from 2.x to 3.0
 
 The 3.0 release realigns the SDK with the **DHL Express MyDHL API 3.3.1** specification
-(released 2026-06-28). 2.x was built against 3.2.2 and had drifted from what DHL actually
-accepts in four places, each of which is now caught locally instead of coming back as a 422.
+(released 2026-06-28) and closes the remaining gaps in endpoint coverage. 2.x was built
+against 3.2.2 and had drifted from what DHL actually accepts in four places, each of which is
+now caught locally instead of coming back as a 422.
+
+Most upgrades need no code changes: everything below is either additive or, in the case of
+error handling, a narrowing of what can be thrown. Read the two sections that follow this one
+if you catch exceptions from the SDK or rely on `getLastRawResponse()`.
+
+## New in 3.0: the rest of the API
+
+Every operation in the 3.3.1 specification is now covered. The additions, all reachable from
+`MyDHL`:
+
+| Endpoint | Entry point |
+|---|---|
+| `POST /rates` (multi-piece) | `RateService::getRatesForMultiPieceShipment()` |
+| `POST /landed-cost` | `LandedCostService::getLandedCost()` |
+| `GET /products` | `ProductService::getProducts()` |
+| `GET /address-validate` | `AddressService::validate()` / `isServiceable()` |
+| `GET /identifiers` | `IdentifierService::allocate()` |
+| `PATCH /shipments/{n}/add-piece` | `ShipmentService::addPieces()` |
+| `PATCH /shipments/{n}/upload-image` | `ShipmentService::uploadImage()` |
+| `PATCH /shipments/{n}/upload-invoice-data` | `ShipmentService::uploadInvoiceData()` |
+| `POST /invoices/upload-invoice-data` | `InvoiceService::uploadInvoiceData()` |
+| `GET /servicepoints` | `ServicePointService::search()` |
+| `GET /reference-data` | `ReferenceDataService::get()` |
+| `POST /early-shipment-screening` | `EarlyShipmentScreeningService::screen()` |
+
+Several of these are enabled per account by DHL rather than being generally available; the
+SDK surfaces their refusal as a `ClientException` carrying DHL's own error code.
+
+`ExportDeclaration` and `Invoice` gained optional `incoterm`, `function` and
+`customerReferences` arguments, appended after the existing ones. They are only serialized for
+`upload-invoice-data`, which uses a different schema from `createShipment` — see
+[the README](README.md#the-invoice-upload-declaration-is-not-the-shipment-declaration).
+Existing `createShipment` payloads are byte-for-byte unchanged.
 
 ## Why
 
@@ -10,6 +44,52 @@ The `x-version` header DHL requires on every request was pinned to `3.2.0`. Alon
 diff of the 3.3.1 schema against the payloads 2.x produced turned up three type-code and
 required-field mismatches that the SDK happily sent and DHL rejected — or, worse, silently
 accepted while dropping the field.
+
+## Failed requests throw `ClientException` instead of a Guzzle exception
+
+2.x let Guzzle's exceptions escape, so a rejected request surfaced as
+`GuzzleHttp\Exception\ClientException` (4xx), `ServerException` (5xx) or `ConnectException`
+(DNS, timeout, TLS) — three unrelated types, all leaking the HTTP client into calling code.
+3.0 wraps every one of them in `Sonnenglas\MyDHL\Exceptions\ClientException`, which the
+service methods already declared in `@throws`.
+
+```php
+// 2.x
+try {
+    $rates = $myDhl->getRateService()->getRates($request);
+} catch (\GuzzleHttp\Exception\ClientException $e) {
+    $status = $e->getResponse()->getStatusCode();
+    // DHL's problem list was cut off by Guzzle's 120-character body summary
+}
+
+// 3.0
+try {
+    $rates = $myDhl->getRateService()->getRates($request);
+} catch (\Sonnenglas\MyDHL\Exceptions\ClientException $e) {
+    $status = $e->getStatusCode();   // null when DHL never answered
+    $body = $e->getResponseBody();   // full body, `additionalDetails` included
+    $guzzle = $e->getPrevious();     // the original exception, if you still need it
+}
+```
+
+`getCode()` carries the HTTP status too (0 when there was no response), and a body that is not
+valid JSON now throws `ClientException` rather than a bare `JsonException`. The exception
+message is truncated at 2 000 characters; `getResponseBody()` is never truncated.
+
+`ClientException`'s constructor keeps `Exception`'s `(string $message, int $code, ?Throwable
+$previous)` signature and only appends an optional `?string $responseBody`, so code that
+constructs it directly needs no change.
+
+## Services are no longer created fresh on every getter call
+
+`MyDHL::getRateService()` and friends now return the same instance for the lifetime of the
+`MyDHL` object. In 2.x each call returned a new service, which quietly broke the raw-response
+accessor:
+
+```php
+$myDhl->getRateService()->getRates($request);
+$myDhl->getRateService()->getLastRawResponse(); // 2.x: [] — different instance. 3.0: the payload.
+```
 
 ## `description` and `incoterm` are required on every shipment
 

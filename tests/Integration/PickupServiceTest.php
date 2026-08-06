@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration;
 
 use DateTimeImmutable;
-use GuzzleHttp\Exception\BadResponseException;
+use Sonnenglas\MyDHL\Exceptions\ClientException;
 use Sonnenglas\MyDHL\ValueObjects\Account;
 use Sonnenglas\MyDHL\ValueObjects\Address;
 use Sonnenglas\MyDHL\ValueObjects\Contact;
@@ -20,8 +20,8 @@ final class PickupServiceTest extends IntegrationTestCase
     {
         try {
             $booking = $this->myDhl->getPickupService()->book($this->buildPickupRequest('+2 weekdays 14:00'));
-        } catch (BadResponseException $e) {
-            $body = (string) $e->getResponse()->getBody();
+        } catch (ClientException $e) {
+            $body = $e->getResponseBody() ?? $e->getMessage();
             // 8003 means the sandbox account isn't enabled for the Pickup service.
             // Treat that as "feature not available on this credential set" rather than a SDK bug.
             if (str_contains($body, '8003')) {
