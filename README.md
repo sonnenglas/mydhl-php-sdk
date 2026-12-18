@@ -1,5 +1,7 @@
 # mydhl-php-sdk
 
+Maintained by [Przemek Peron](https://github.com/przemekperon).
+
 Unofficial PHP SDK for the **DHL Express MyDHL REST API** (currently aligned with spec **3.3.1**, June 2026). That version is sent verbatim in the `x-version` header, which DHL requires on every call.
 
 Status: [![CircleCI](https://circleci.com/gh/sonnenglas/mydhl-php-sdk/tree/master.svg?style=shield)](https://circleci.com/gh/sonnenglas/mydhl-php-sdk/tree/master)
